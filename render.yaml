@@ -1,0 +1,27 @@
+# Blueprint de Render para la PRUEBA FUNCIONAL de la licitación.
+# No reemplaza la arquitectura de producción (docker-compose.produccion.yml
+# con certificado EV); es solo para que el jurado pueda probar el sistema.
+databases:
+  - name: sga-db
+    plan: free
+    postgresMajorVersion: 16
+
+services:
+  - type: web
+    name: sga-neurocirugia
+    env: docker
+    dockerfilePath: ./Dockerfile.render
+    plan: free
+    envVars:
+      - key: SGA_BD
+        fromDatabase:
+          name: sga-db
+          property: connectionString
+      - key: SGA_SECRETO
+        generateValue: true
+      - key: SGA_ARCHIVOS
+        value: /archivos
+      - key: SGA_COOKIE_SEGURA
+        value: "1"
+      - key: SGA_DEMO_CLAVE
+        value: "Demo2026!"
