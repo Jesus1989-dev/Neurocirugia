@@ -1,0 +1,44 @@
+import { useState } from 'react'
+import { api, fecha, fechaHora, numero, useDatos, type Fila } from '../api'
+import { Antenas, Cabeza, Campo, Carga, Chip, Dialogo, ElegirUnidad, Escaner, Estado, Nota, Tabla, Tabs, nombreEstado, useAccion, useSga, useSondeo } from '../piezas'
+
+export function Rfid() {
+  const { unidad } = useSga(); const [tab, setTab] = useState<'conteo' | 'vivo'>('conteo')
+  return <><Cabeza ante="Almacén" titulo="Lectura RFID">Cuenta el almacén en minutos y mira lo que leen las antenas en este momento.</Cabeza>{!unidad ? <ElegirUnidad /> : <><Tabs v={tab} set={setTab} op={[['conteo', 'Conteo de inventario'], ['vivo', 'En vivo']]} />{tab === 'conteo' ? <Conteos key={unidad.id} unidadId={unidad.id} /> : <Vivo key={unidad.id} unidadId={unidad.id} />}</>}</>
+}
+
+function Vivo({ unidadId }: { unidadId: number }) {
+  const d = useDatos<Fila>(`/rfid/vivo?unidad_id=${unidadId}&segundos=60`); useSondeo(d.recargar)
+  return <Carga d={d}>{d.datos && <div className="pila"><Antenas l={d.datos.antenas} />{d.datos.desconocidas > 0 && <Nota c="aviso" titulo={`${d.datos.desconocidas} etiquetas ajenas al inventario`}>Pueden ser de otros proveedores o de material sin dar de entrada.</Nota>}
+    <section className="tarjeta al-ras"><div className="hd"><h3>{numero(d.datos.piezas.length)} piezas en el último minuto</h3></div><Tabla filas={d.datos.piezas} vacio="Las antenas no han leído piezas en el último minuto." cols={[{ t: 'Pieza', v: p => <><b>{p.nombre}</b><small><a className="mono" href={'#/trazabilidad/' + p.codigo}>{p.codigo}</a> · lote {p.lote}</small></> }, { t: 'Situación', v: p => <><Estado e={p.estado} />{p.solicitud && <small>{p.solicitud}</small>}{p.unidad_id !== unidadId && <small>Pertenece a {p.unidad}</small>}</> }, { t: 'Caducidad', v: p => fecha(p.caducidad) }, { t: 'Antena', v: p => p.antena }, { t: 'Leída', v: p => fechaHora(p.leido_en) }]} /></section></div>}</Carga>
+}
+
+function Conteos({ unidadId }: { unidadId: number }) {
+  const { puede } = useSga(); const l = useDatos<Fila[]>(`/rfid/conteos?unidad_id=${unidadId}`); const v = useDatos<Fila>(`/rfid/vivo?unidad_id=${unidadId}&segundos=5`); const [ant, setAnt] = useState(''); const [ver, setVer] = useState<Fila>(); const { ocupado, hacer } = useAccion()
+  const contar = puede('inventario.revisar') || puede('almacen.devolucion'); const ab = l.datos?.find(c => c.estado === 'ABIERTO')
+  return <Carga d={l}><div className="pila">{ab ? <EnCurso id={ab.id} contar={contar} listo={l.recargar} /> : contar && <section className="tarjeta pila"><h3>Contar el almacén</h3><p>Pasa el lector por los anaqueles. El sistema compara lo leído contra las piezas disponibles y apartadas de esta unidad.</p>{v.datos && <Antenas l={v.datos.antenas} />}<div className="campos"><Campo t="Antena"><select value={ant} onChange={e => setAnt(e.target.value)}><option value="">Todas las de la unidad</option>{v.datos?.antenas.map((a: Fila) => <option key={a.id} value={a.id}>{a.nombre}</option>)}</select></Campo></div><div className="acciones" style={{ margin: 0 }}><button className="btn p" disabled={ocupado} onClick={() => hacer(async () => { await api('/rfid/conteos', 'POST', { unidad_id: unidadId, lector_id: ant ? +ant : null }); l.recargar() })}>Iniciar conteo</button></div></section>}
+    <section className="tarjeta al-ras"><div className="hd"><h3>Conteos anteriores</h3></div><Tabla filas={(l.datos ?? []).filter(c => c.estado === 'CERRADO')} vacio="Todavía no hay conteos cerrados." abrir={setVer} cols={[{ t: 'Conteo', v: c => <><b className="mono">{c.folio}</b><small>{fechaHora(c.cerrado_en)}</small></> }, { t: 'Contó', v: c => c.abrio_nombre }, { t: 'Encontradas', num: true, v: c => `${c.encontradas} de ${c.esperadas}` }, { t: 'Resultado', v: c => c.esperadas === c.encontradas ? <Chip c="ok">Completo</Chip> : <Chip c="mal">Faltan {c.esperadas - c.encontradas}</Chip> }]} /></section></div>
+    {ver && <Detalle id={ver.id} folio={ver.folio} cerrar={() => setVer(undefined)} />}</Carga>
+}
+
+const Lista = ({ t, l, por }: { t: string; l: Fila[]; por?: (p: Fila) => string }) => !l.length ? null : <details open={l.length <= 12}><summary>{t}: {l.length}</summary><div className="lectura">{l.map(p => <div key={p.epc}><b>{p.nombre}</b><small><a className="mono" href={'#/trazabilidad/' + p.codigo}>{p.codigo}</a> · lote {p.lote}{por && ' · ' + por(p)}</small></div>)}</div></details>
+function Diferencias({ c }: { c: Fila }) {
+  return <><Lista t="Sin leer" l={c.faltantes} por={p => p.solicitud ? 'apartada para ' + p.solicitud : nombreEstado(p.estado)} /><Lista t="Fuera de lugar" l={c.fuera_de_lugar} por={p => p.unidad_id !== c.unidad_id ? 'pertenece a ' + p.unidad : `figura como «${nombreEstado(p.estado)}»${p.solicitud ? ' en ' + p.solicitud : ''}`} />{c.desconocidas.length > 0 && <details><summary>Etiquetas ajenas al inventario: {c.desconocidas.length}</summary><div className="lectura mono">{c.desconocidas.map((e: string) => <div key={e}>{e}</div>)}</div></details>}</>
+}
+const PorInsumo = ({ l }: { l: Fila[] }) => <Tabla filas={[...l].sort((a, b) => (b.esperadas - b.encontradas) - (a.esperadas - a.encontradas))} clave={b => b.bien_id} vacio="No hay piezas en el almacén." cols={[{ t: 'Insumo', v: b => <><b>{b.nombre}</b><small>{b.clave}</small></> }, { t: 'En sistema', num: true, v: b => b.esperadas }, { t: 'Leídas', num: true, v: b => b.encontradas }, { t: 'Diferencia', v: b => b.esperadas === b.encontradas ? <Chip c="ok">Coincide</Chip> : <Chip c="aviso">Faltan {b.esperadas - b.encontradas}</Chip> }]} />
+
+function EnCurso({ id, contar, listo }: { id: number; contar: boolean; listo: () => void }) {
+  const d = useDatos<Fila>('/rfid/conteos/' + id); useSondeo(d.recargar); const [fin, setFin] = useState(false); const [nota, setNota] = useState(''); const { ocupado, hacer } = useAccion(); const c = d.datos
+  const dif = !!c && (c.faltantes.length > 0 || c.fuera_de_lugar.length > 0)
+  return <Carga d={d}>{c && <><section className="tarjeta pila"><div className="fila" style={{ justifyContent: 'space-between' }}><h3>Conteo en curso <span className="mono">{c.folio}</span></h3><Chip c="info">{c.antena ?? 'Todas las antenas'}</Chip></div>
+    <div className="avance" role="status"><b>{numero(c.encontradas)}</b> <span>de {numero(c.esperadas)} piezas leídas</span><div className="medidor"><i style={{ '--v': (c.esperadas ? c.encontradas / c.esperadas * 100 : 0) + '%' } as any} /></div></div>
+    {contar && <Escaner unidadId={c.unidad_id} etiqueta="¿La antena no lee una pieza? Confírmala con su QR" alLeer={x => hacer(async () => { await api(`/rfid/conteos/${id}/piezas`, 'POST', { codigos: x }); d.recargar() }, 'Pieza agregada al conteo')} />}<Diferencias c={c} />
+    {contar && <div className="acciones" style={{ margin: 0 }}><button className="btn" disabled={ocupado} onClick={() => hacer(async () => { await api(`/rfid/conteos/${id}/cancelar`, 'POST'); listo() }, 'Conteo cancelado')}>Cancelar conteo</button><button className="btn p" disabled={ocupado || !c.encontradas} onClick={() => setFin(true)}>Terminar conteo</button></div>}</section>
+    <section className="tarjeta al-ras"><div className="hd"><h3>Por insumo</h3></div><PorInsumo l={c.por_bien} /></section>
+    {fin && <Dialogo titulo="Terminar conteo" cerrar={() => setFin(false)}><form className="pila" style={{ gap: 14 }} onSubmit={e => { e.preventDefault(); hacer(async () => { const r = await api(`/rfid/conteos/${id}/cerrar`, 'POST', { nota: nota || null }); listo(); return r }, r => r.incidencia ? `${r.folio} cerrado. Se registró la incidencia ${r.incidencia}` : `${r.folio} cerrado`) }}>{dif ? <Nota c="aviso" titulo={`${c.faltantes.length} sin leer y ${c.fuera_de_lugar.length} fuera de lugar`}>El inventario no cambia. Si faltan piezas se registra una incidencia.</Nota> : <Nota titulo="Todo coincide">Se leyeron las {numero(c.esperadas)} piezas del sistema.</Nota>}<Campo t={dif ? 'Qué se encontró' : 'Observaciones (opcional)'}><textarea required={dif} value={nota} onChange={e => setNota(e.target.value)} /></Campo><div className="acciones" style={{ margin: 0 }}><button type="button" className="btn" onClick={() => setFin(false)}>Seguir contando</button><button className="btn p" disabled={ocupado}>Terminar conteo</button></div></form></Dialogo>}</>}</Carga>
+}
+
+function Detalle({ id, folio, cerrar }: { id: number; folio: string; cerrar: () => void }) {
+  const d = useDatos<Fila>('/rfid/conteos/' + id); const c = d.datos
+  return <Dialogo ancho titulo={folio} cerrar={cerrar}><Carga d={d}>{c && <div className="pila"><p>{c.encontradas} de {c.esperadas} piezas. Empezó {c.abrio_nombre} el {fechaHora(c.iniciado_en)} y terminó {c.cerro_nombre} el {fechaHora(c.cerrado_en)}.</p>{c.nota && <Nota titulo="Observaciones">{c.nota}</Nota>}<Diferencias c={c} /><PorInsumo l={c.por_bien} /></div>}</Carga><div className="acciones"><button className="btn" onClick={cerrar}>Cerrar</button></div></Dialogo>
+}

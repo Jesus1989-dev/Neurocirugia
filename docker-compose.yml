@@ -1,0 +1,27 @@
+# Zagapharm · SGA Neurocirugía
+services:
+  bd:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: sga, POSTGRES_USER: sga, POSTGRES_PASSWORD: "${BD_CLAVE:?Falta BD_CLAVE en .env}", TZ: America/Mexico_City }
+    volumes: [ "datos:/var/lib/postgresql/data", "./base_datos:/docker-entrypoint-initdb.d:ro" ]
+    healthcheck: { test: [ "CMD-SHELL", "pg_isready -U sga -d sga -h 127.0.0.1" ], interval: 3s, retries: 40 }
+    restart: unless-stopped
+  api:
+    build: ./backend
+    environment:
+      SGA_BD: "postgresql://sga:${BD_CLAVE}@bd:5432/sga"
+      SGA_ARCHIVOS: /archivos
+      SGA_COOKIE_SEGURA: "${SGA_COOKIE_SEGURA:-1}"
+      SGA_TELEFONO_CAT: "${SGA_TELEFONO_CAT:-Por definir}"
+      SGA_DEMO_CLAVE: "${SGA_DEMO_CLAVE:-}"
+      SGA_SECRETO: "${SGA_SECRETO:?Falta SGA_SECRETO en .env}"
+      SGA_MINUTOS_INACTIVIDAD: "${SGA_MINUTOS_INACTIVIDAD:-15}"
+    volumes: [ "archivos:/archivos" ]
+    depends_on: { bd: { condition: service_healthy } }
+    restart: unless-stopped
+  web:
+    build: ./frontend
+    ports: [ "${PUERTO:-127.0.0.1:8080}:80" ]
+    depends_on: [ api ]
+    restart: unless-stopped
+volumes: { datos: {}, archivos: {} }
