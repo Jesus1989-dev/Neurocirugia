@@ -1,11 +1,13 @@
 # Blueprint de Render para la PRUEBA FUNCIONAL de la licitación.
 # No reemplaza la arquitectura de producción (docker-compose.produccion.yml
 # con certificado EV); es solo para que el jurado pueda probar el sistema.
-databases:
-  - name: sga-db
-    plan: free
-    postgresMajorVersion: 16
-
+#
+# SGA_BD no se crea aquí: se reutiliza una base Postgres free existente en la
+# cuenta de Render (límite de una base free por cuenta). Después del primer
+# sync, pega la "Internal Connection String" de esa base en el dashboard del
+# servicio sga-neurocirugia, variable SGA_BD. El backend usa su propio
+# esquema "sga" (CREATE SCHEMA IF NOT EXISTS sga), así que convive sin chocar
+# con lo que ya tenga esa base, salvo que ya exista un esquema "sga" ahí.
 services:
   - type: web
     name: sga-neurocirugia
@@ -14,9 +16,7 @@ services:
     plan: free
     envVars:
       - key: SGA_BD
-        fromDatabase:
-          name: sga-db
-          property: connectionString
+        sync: false
       - key: SGA_SECRETO
         generateValue: true
       - key: SGA_ARCHIVOS
