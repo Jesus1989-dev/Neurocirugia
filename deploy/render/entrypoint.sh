@@ -18,5 +18,13 @@ else
   echo "Esquema ya existe, no se vuelve a aplicar."
 fi
 
+# El plan free de Render no da Shell, así que la carga de demo se dispara
+# por variable de entorno. python -m app.demo se niega solo si ya hay
+# usuarios, así que es seguro dejar SGA_CARGAR_DEMO=1 puesto.
+if [ "$SGA_CARGAR_DEMO" = "1" ]; then
+  echo "Cargando datos de demostración..."
+  python -m app.demo || echo "No se cargó la demostración (revisa el mensaje de arriba)."
+fi
+
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 2 &
 exec nginx -g 'daemon off;'
