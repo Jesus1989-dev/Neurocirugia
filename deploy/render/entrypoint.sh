@@ -8,7 +8,9 @@ envsubst '${PORT}' < /etc/nginx/templates/default.conf.template > /etc/nginx/con
 
 if ! psql "$SGA_BD" -tAc "SELECT to_regclass('sga.usuario')" | grep -q usuario; then
   echo "Base vacía: aplicando esquema inicial..."
-  for f in base_datos/01_esquema.sql base_datos/02_seguridad.sql base_datos/03_catalogos.sql $(ls base_datos/actualizaciones/*.sql 2>/dev/null | sort); do
+  # Solo 01/02/03: ya incluyen todo lo de actualizaciones/ (esas son parches
+  # para bases YA EXISTENTES creadas antes de esos cambios, no para bases nuevas).
+  for f in base_datos/01_esquema.sql base_datos/02_seguridad.sql base_datos/03_catalogos.sql; do
     echo "  -> $f"
     psql "$SGA_BD" -v ON_ERROR_STOP=1 -f "$f"
   done
