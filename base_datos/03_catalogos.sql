@@ -348,6 +348,8 @@ INSERT INTO sga.bien (partida_id, renglon, clave, nombre, descripcion, unidad_me
 (3, 117, 'VER-E117', 'Mesa allen', 'MESA ALLEN', 'EQUIPO', 'EQUIPO', false),
 (3, 118, 'VER-E118', 'Consola de radiofrecuencia con 3 canales generadores de radiofrecuencia continua y pulsada', 'CONSOLA DE RADIOFRECUENCUA CON 3 CANALES GENERADORES DE RADIOFRECUENCIA CONTINUA Y PULSADA', 'EQUIPO', 'EQUIPO', false),
 (3, 119, 'VER-E119', 'Exoscopio neuroquirúrgico 3d con torre 4k', 'EXOSCOPIO NEUROQUIRÚRGICO 3D CON TORRE 4K', 'EQUIPO', 'EQUIPO', false),
+(3, 120, 'VER-E120', 'Torre edoscópica (inlcuye instrumental set de abordaje)(endonasal)', 'TORRE EDOSCÓPICA (INLCUYE INSTRUMENTAL SET DE ABORDAJE)(ENDONASAL)', 'EQUIPO', 'EQUIPO', false),
+(3, 121, 'VER-E121', 'Microdebridador', 'MICRODEBRIDADOR', 'EQUIPO', 'EQUIPO', false),
 (4, 1, 'OAX-I001', 'Contenedor para esterilización: debe incluir tapa, bandeja metálica, soportes de fijación y…', 'CONTENEDOR PARA ESTERILIZACIÓN: DEBE INCLUIR TAPA, BANDEJA METÁLICA, SOPORTES DE FIJACIÓN Y TODOS LOS ADITAMENTOS NECESARIOS PARA SU CORRECTA ESTERILIZACIÓN.', 'PIEZA', 'INSUMO', false),
 (4, 2, 'OAX-I002', 'Adaptadores para el mantenimiento y limpieza de las piezas de mano y motores', 'ADAPTADORES PARA EL MANTENIMIENTO Y LIMPIEZA DE LAS PIEZAS DE MANO Y MOTORES.', 'PIEZA', 'INSUMO', false),
 (4, 3, 'OAX-I003', 'Funda estéril para microscopio', 'FUNDA ESTÉRIL PARA MICROSCOPIO.', 'PIEZA', 'INSUMO', false),
