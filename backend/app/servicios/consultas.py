@@ -47,6 +47,14 @@ class ServicioConsultas(Servicio):
     def presupuesto(self) -> list[dict]:
         return self.bd.todos("""SELECT v.* FROM v_presupuesto v WHERE v.partida_id IN (SELECT partida_id FROM unidad WHERE id = ANY(%s)) ORDER BY v.partida_id, v.contrato_id""", self.actor.unidades)
 
+    def presupuesto_unidad(self) -> list[dict]:
+        """Lo ejercido de cada unidad médica contra el contrato de su partida (alcance PARTIDA: un coordinador estatal)."""
+        return self.bd.todos("""SELECT u.id unidad_id, u.nombre unidad, v.contrato_id, v.numero, v.monto_maximo,
+                coalesce(sum(c.subtotal) FILTER (WHERE c.estado <> 'RECHAZADA'), 0)::numeric(16,2) ejercido
+              FROM unidad u JOIN v_presupuesto v ON v.partida_id = u.partida_id
+              LEFT JOIN solicitud s ON s.unidad_id = u.id LEFT JOIN cedula c ON c.solicitud_id = s.id AND c.contrato_id = v.contrato_id
+              WHERE u.id = ANY(%s) GROUP BY u.id, u.nombre, v.contrato_id, v.numero, v.monto_maximo ORDER BY u.nombre""", self.actor.unidades)
+
     def _filtro(self, desde: date, hasta: date, unidad_id: int | None, contrato_id: int | None, area: str | None) -> tuple[str, list]:
         w, p = "s.unidad_id = ANY(%s) AND s.fecha_cirugia >= %s AND s.fecha_cirugia < %s::date + 1", [self._unidades(unidad_id), desde, hasta]
         if contrato_id:
@@ -79,6 +87,7 @@ class ServicioConsultas(Servicio):
         for m in r["mensual"]: m["piezas"] = piezas.get(m["mes"], 0)
         if self.actor.puede("presupuesto.ver"):
             r["presupuesto"] = self.presupuesto()
+            r["presupuesto_unidad"] = self.presupuesto_unidad()
             r["mensual_unidad"] = t(f"""SELECT to_char(date_trunc('month', s.fecha_cirugia), 'YYYY-MM') mes, u.nombre unidad, ar.nombre area, count(*)::int n, sum(c.subtotal) importe
                                         {B} WHERE {w} AND c.id IS NOT NULL GROUP BY 1, u.id, ar.clave ORDER BY 1 DESC, 2, 3""", *p)
         else:
