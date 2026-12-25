@@ -150,14 +150,20 @@ class ServicioDocumentos(ServicioCirugia):
         pz = self.bd.todos("""SELECT b.clave, p.codigo, p.epc, l.marca, l.modelo, l.lote, l.registro_sanitario, p.caducidad FROM pieza p JOIN bien b ON b.id = p.bien_id JOIN lote l ON l.id = p.lote_id
                               WHERE p.solicitud_id = %s AND p.estado = 'CONSUMIDA' ORDER BY b.renglon, p.id""", s["id"])
         eq = self.bd.todos("""SELECT e.nombre, e.marca, e.modelo, e.serie FROM solicitud_equipo x JOIN equipo e ON e.id = x.equipo_id WHERE x.solicitud_id = %s ORDER BY e.nombre""", s["id"])
-        iva = (c["subtotal"] * Decimal("0.16")).quantize(Decimal("0.01"))
-        tot = Table([["", Paragraph("Costo del procedimiento", D), Paragraph(pesos(c["subtotal"]), D)], ["", Paragraph("IVA 16%", D), Paragraph(pesos(iva), D)], ["", Paragraph("<b>Total</b>", D), Paragraph(f"<b>{pesos(c['subtotal'] + iva)}</b>", D)]], colWidths=[106 * mm, 45 * mm, 35 * mm])
+        ver_precio = self.actor.puede("presupuesto.ver") or self.actor.puede("cedula.generar")
+        if ver_precio:
+            iva = (c["subtotal"] * Decimal("0.16")).quantize(Decimal("0.01"))
+            tot = [Table([["", Paragraph("Costo del procedimiento", D), Paragraph(pesos(c["subtotal"]), D)], ["", Paragraph("IVA 16%", D), Paragraph(pesos(iva), D)], ["", Paragraph("<b>Total</b>", D), Paragraph(f"<b>{pesos(c['subtotal'] + iva)}</b>", D)]], colWidths=[106 * mm, 45 * mm, 35 * mm])]
+            bienes = self._tabla(["Clave", "Descripción", "Unidad", "Cant.", "Precio unitario", "Importe"], [[d["clave"], d["nombre"], d["unidad_medida"], d["cantidad"], pesos(d["precio_unitario"]), pesos(d["importe"])] for d in det], [22, 78, 20, 14, 26, 26], (3, 4, 5))
+        else:
+            tot = []
+            bienes = self._tabla(["Clave", "Descripción", "Unidad", "Cant."], [[d["clave"], d["nombre"], d["unidad_medida"], d["cantidad"]] for d in det], [26, 110, 26, 24], (3,))
         firmas = ["Médico titular del procedimiento", "Subdirector administrativo", "Director general de la unidad", "Supervisor del contrato"]
         f = Table([[""] * 4, [Paragraph(x, C) for x in firmas]], colWidths=[46.5 * mm] * 4, rowHeights=[20 * mm, None])
         f.setStyle(TableStyle([("LINEABOVE", (i, 1), (i, 1), .6, GRAFITO) for i in range(4)]))
         sello = Table([[Paragraph("Sello de la unidad médica", C)]], colWidths=[186 * mm], rowHeights=[24 * mm]); sello.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), .5, LINEA), ("VALIGN", (0, 0), (-1, -1), "BOTTOM")]))
         return self._pdf("Cédula de validación por procedimiento", c["folio"], [self._ficha([("Folio de servicio", s["folio"]), ("Contrato", c["contrato"]), ("Técnico auxiliar", s["tecnico"])]), Spacer(1, 2 * mm), self._paciente(s),
-            Paragraph("Bienes y servicios utilizados", H), self._tabla(["Clave", "Descripción", "Unidad", "Cant.", "Precio unitario", "Importe"], [[d["clave"], d["nombre"], d["unidad_medida"], d["cantidad"], pesos(d["precio_unitario"]), pesos(d["importe"])] for d in det], [22, 78, 20, 14, 26, 26], (3, 4, 5)), tot,
+            Paragraph("Bienes y servicios utilizados", H), bienes, *tot,
             *([Paragraph("Trazabilidad de insumos", H), self._tabla(["Clave", "Código / etiqueta RFID", "Marca y modelo", "Lote", "Registro sanitario", "Caducidad"], [[p["clave"], f"{p['codigo']} {p['epc']}", " ".join(x for x in (p["marca"], p["modelo"]) if x), p["lote"], p["registro_sanitario"], f"{p['caducidad']:%d/%m/%Y}" if p["caducidad"] else "No aplica"] for p in pz], [20, 56, 38, 22, 30, 20])] if pz else []),
             *([Paragraph("Equipo médico utilizado", H), self._tabla(["Equipo", "Marca", "Modelo", "Número de serie"], [[e["nombre"], e["marca"], e["modelo"], e["serie"]] for e in eq], [66, 40, 40, 40])] if eq else []), f, Spacer(1, 3 * mm), sello])
 
