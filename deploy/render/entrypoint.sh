@@ -6,6 +6,14 @@ set -e
 export PORT="${PORT:-10000}"
 envsubst '${PORT}' < /etc/nginx/templates/default.conf.template > /etc/nginx/conf.d/default.conf
 
+# Sin Shell en el plan free: para recargar el catálogo desde cero se borra el
+# esquema por variable de entorno. QUITAR SGA_REINICIAR_BASE después de usarla
+# una vez, o borrará todo en cada redeploy.
+if [ "$SGA_REINICIAR_BASE" = "1" ]; then
+  echo "SGA_REINICIAR_BASE=1: borrando esquema sga..."
+  psql "$SGA_BD" -v ON_ERROR_STOP=1 -c "DROP SCHEMA IF EXISTS sga CASCADE;"
+fi
+
 if ! psql "$SGA_BD" -tAc "SELECT to_regclass('sga.usuario')" | grep -q usuario; then
   echo "Base vacía: aplicando esquema inicial..."
   # Solo 01/02/03: ya incluyen todo lo de actualizaciones/ (esas son parches
