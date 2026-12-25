@@ -327,7 +327,7 @@ def pdf_solicitud(id: int, x: Ctx = Depends()): return archivo(x.doc.pdf_solicit
 @api.get("/cedulas")
 def cedulas(unidad_id: int | None = None, x: Ctx = Depends()):
     x.a.exigir("cedula.ver")
-    monto = "c.subtotal" if x.a.puede("presupuesto.ver") or x.a.puede("cedula.generar") else "NULL::numeric AS subtotal"
+    monto = "c.subtotal" if x.a.puede("cedula.precio") else "NULL::numeric AS subtotal"
     return x.bd.todos(f"""SELECT c.id, c.folio, c.estado, {monto}, c.generada_en, c.motivo_rechazo, s.id solicitud_id, s.folio solicitud, s.fecha_cirugia, {NOMBRE_PAC} paciente, u.nombre unidad, s.unidad_id, k.folio corte FROM cedula c JOIN solicitud s ON s.id = c.solicitud_id
         JOIN paciente pa ON pa.id = s.paciente_id JOIN unidad u ON u.id = s.unidad_id LEFT JOIN corte k ON k.id = c.corte_id WHERE s.unidad_id = ANY(%s) ORDER BY c.id DESC LIMIT 400""", x.us(unidad_id))
 @api.get("/cedulas/{id}/cedula.pdf")

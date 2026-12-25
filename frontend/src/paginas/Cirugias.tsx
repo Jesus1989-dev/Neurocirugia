@@ -91,7 +91,7 @@ function Conciliar({ c, ac, ocupado }: A) {
 
 /* ── Cédulas y corte mensual ── */
 export function Cedulas() {
-  const { unidad, puede } = useSga(); const d = useDatos<Fila[]>('/cedulas' + (unidad ? `?unidad_id=${unidad.id}` : '')); const verCorte = puede('presupuesto.ver'); const verPrecio = puede('presupuesto.ver') || puede('cedula.generar'); const k = useDatos<Fila[]>(verCorte ? '/cortes' : null); const { ocupado, hacer } = useAccion()
+  const { unidad, puede } = useSga(); const d = useDatos<Fila[]>('/cedulas' + (unidad ? `?unidad_id=${unidad.id}` : '')); const verCorte = puede('presupuesto.ver'); const verPrecio = puede('cedula.precio'); const k = useDatos<Fila[]>(verCorte ? '/cortes' : null); const { ocupado, hacer } = useAccion()
   const [est, setEst] = useState(puede('cedula.validar') ? 'FIRMADA' : 'TODAS'); const [firma, setFirma] = useState<Fila>(); const [rech, setRech] = useState<Fila>(); const [corte, setCorte] = useState(false); const [mm, setMm] = useState(hoy().slice(0, 7)); const [cfdi, setCfdi] = useState('')
   const filas = (d.datos ?? []).filter(c => est === 'TODAS' || c.estado === est)
   return <><Cabeza ante="Facturación" titulo="Cédulas de validación" acciones={puede('factura.gestionar') && <button className="btn p" onClick={() => setCorte(true)}>Crear corte mensual</button>}>Respaldo de cada procedimiento para la factura mensual por unidad médica.</Cabeza>

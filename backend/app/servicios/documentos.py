@@ -150,7 +150,7 @@ class ServicioDocumentos(ServicioCirugia):
         pz = self.bd.todos("""SELECT b.clave, p.codigo, p.epc, l.marca, l.modelo, l.lote, l.registro_sanitario, p.caducidad FROM pieza p JOIN bien b ON b.id = p.bien_id JOIN lote l ON l.id = p.lote_id
                               WHERE p.solicitud_id = %s AND p.estado = 'CONSUMIDA' ORDER BY b.renglon, p.id""", s["id"])
         eq = self.bd.todos("""SELECT e.nombre, e.marca, e.modelo, e.serie FROM solicitud_equipo x JOIN equipo e ON e.id = x.equipo_id WHERE x.solicitud_id = %s ORDER BY e.nombre""", s["id"])
-        ver_precio = self.actor.puede("presupuesto.ver") or self.actor.puede("cedula.generar")
+        ver_precio = self.actor.puede("cedula.precio")
         if ver_precio:
             iva = (c["subtotal"] * Decimal("0.16")).quantize(Decimal("0.01"))
             tot = [Table([["", Paragraph("Costo del procedimiento", D), Paragraph(pesos(c["subtotal"]), D)], ["", Paragraph("IVA 16%", D), Paragraph(pesos(iva), D)], ["", Paragraph("<b>Total</b>", D), Paragraph(f"<b>{pesos(c['subtotal'] + iva)}</b>", D)]], colWidths=[106 * mm, 45 * mm, 35 * mm])]
