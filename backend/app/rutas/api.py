@@ -108,7 +108,9 @@ def periodo(desde: date | None = None, hasta: date | None = None) -> tuple[date,
     return desde, hasta
 
 @api.get("/alertas")
-def alertas(unidad_id: int | None = None, x: Ctx = Depends()): return x.con.alertas(unidad_id)
+def alertas(unidad_id: int | None = None, x: Ctx = Depends()):
+    x.a.exigir("alertas.ver")
+    return x.con.alertas(unidad_id)
 
 @api.get("/tablero")
 def tablero(p=Depends(periodo), unidad_id: int | None = None, contrato_id: int | None = None, area: str | None = None, x: Ctx = Depends()):

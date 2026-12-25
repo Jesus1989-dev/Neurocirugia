@@ -4,7 +4,7 @@ import { Barras, Cabeza, Campo, Carga, Columnas, Estado, Icono, Tabla, Tabs, ir,
 
 export function Inicio() {
   const { yo, unidad, puede } = useSga(); const q = unidad ? `?unidad_id=${unidad.id}` : ''
-  const al = useDatos<Fila[]>('/alertas' + q); const ci = useDatos<Fila[]>(puede('cirugia.ver') ? '/cirugias' + q : null)
+  const al = useDatos<Fila[]>(puede('alertas.ver') ? '/alertas' + q : null); const ci = useDatos<Fila[]>(puede('cirugia.ver') ? '/cirugias' + q : null)
   const cuenta = (e: string) => ci.datos?.filter(c => c.estado === e).length ?? 0
   const kp: [string, string][] = [['POR_ACUSAR', 'Por acusar'], ['PROGRAMADA', 'Programadas'], ['EN_CIRUGIA', 'En cirugía'], ['POR_CONCILIAR', 'Por conciliar'], ['POR_DEVOLVER', 'Con devolución por confirmar'], ['SIN_STOCK', 'Sin existencias']]
   return <><Cabeza ante={new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Mexico_City' })} titulo={`Hola, ${yo.nombre}`} acciones={puede('cirugia.solicitar') && <button className="btn p" onClick={() => ir('/cirugias/nueva')}><Icono n="mas" />Solicitar cirugía</button>} />
@@ -13,7 +13,7 @@ export function Inicio() {
       <div className={puede('cirugia.ver') ? 'dos' : 'pila'}>
         {puede('cirugia.ver') && <section className="tarjeta al-ras"><div className="hd"><h3>Cirugías en proceso</h3><a className="btn t ch" href="#/cirugias">Ver todas</a></div><Carga d={ci}><Tabla filas={ci.datos?.slice(0, 8) ?? []} vacio="No hay cirugías en proceso." abrir={f => ir('/cirugias/' + f.id)} cols={[
           { t: 'Paciente', v: f => <><b>{f.paciente}</b><small>{f.expediente} · {f.folio}</small></> }, { t: 'Procedimiento', v: f => f.procedimiento }, { t: 'Fecha', v: f => fechaHora(f.fecha_cirugia) }, { t: 'Estado', v: f => <Estado e={f.estado} /> }]} /></Carga></section>}
-        <section className="tarjeta al-ras"><div className="hd"><h3>Pendientes y alertas</h3></div><Carga d={al}>{al.datos?.length ? al.datos.map((a, i) => <a key={i} className={'alerta ' + a.nivel} href={'#' + a.ruta}><Icono n="aviso" /><div><b>{a.titulo}</b><span className="sub">{a.detalle}</span></div></a>) : <p className="vacio">Todo en orden. No hay pendientes.</p>}</Carga></section>
+        {puede('alertas.ver') && <section className="tarjeta al-ras"><div className="hd"><h3>Pendientes y alertas</h3></div><Carga d={al}>{al.datos?.length ? al.datos.map((a, i) => <a key={i} className={'alerta ' + a.nivel} href={'#' + a.ruta}><Icono n="aviso" /><div><b>{a.titulo}</b><span className="sub">{a.detalle}</span></div></a>) : <p className="vacio">Todo en orden. No hay pendientes.</p>}</Carga></section>}
       </div></div></>
 }
 
